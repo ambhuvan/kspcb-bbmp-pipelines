@@ -1,0 +1,118 @@
+{
+  "notes": [
+    "Station IDs (BLR-01 ...) are project references, not official KSPCB or CPCB codes.",
+    "ward_no and ward_name use the legacy BBMP 198-ward list. BBMP was replaced by the Greater Bengaluru Authority in 2025; edit these values if you need current ward numbers.",
+    "zone is the legal noise category used for evaluation (silent, residential, commercial or industrial). Confirm the notified category for the exact location before relying on a result.",
+    "coverage_note records whether the station appeared on the monitoring lists checked in November 2026."
+  ],
+  "stations": [
+    {
+      "station_id": "BLR-01",
+      "name": "Whitefield",
+      "ward_no": 84,
+      "ward_name": "Hagadur",
+      "zone": "industrial",
+      "area_description": "Industrial/Commercial",
+      "coverage_note": "On the KSPCB noise list as 'Near ITPL, Whitefield'. Not on the continuous air-quality (CAAQMS) list checked."
+    },
+    {
+      "station_id": "BLR-02",
+      "name": "Peenya",
+      "ward_no": 41,
+      "ward_name": "Peenya Industrial Area",
+      "zone": "industrial",
+      "area_description": "Industrial",
+      "coverage_note": "On the noise list (Peenya Industrial Area) and the CAAQMS list (a CPCB station and a KSPCB NTTF station)."
+    },
+    {
+      "station_id": "BLR-03",
+      "name": "Silk Board",
+      "ward_no": 174,
+      "ward_name": "HSR Layout",
+      "zone": "commercial",
+      "area_description": "Commercial",
+      "coverage_note": "On the CAAQMS list (Central Silk Board, KSPCB). Not on the noise list checked."
+    },
+    {
+      "station_id": "BLR-04",
+      "name": "Jayanagar",
+      "ward_no": 168,
+      "ward_name": "Pattabhiram Nagar",
+      "zone": "residential",
+      "area_description": "Residential",
+      "coverage_note": "On the CAAQMS list (Jayanagar 5th Block, KSPCB). Not on the noise list checked."
+    },
+    {
+      "station_id": "BLR-05",
+      "name": "Indiranagar",
+      "ward_no": 80,
+      "ward_name": "Hoysala Nagar",
+      "zone": "residential",
+      "area_description": "Residential",
+      "coverage_note": "On the CAAQMS list (RTO Office, Indiranagar, KSPCB). Not on the noise list checked."
+    },
+    {
+      "station_id": "BLR-06",
+      "name": "Hebbal",
+      "ward_no": 21,
+      "ward_name": "Hebbal",
+      "zone": "commercial",
+      "area_description": "Commercial",
+      "coverage_note": "On the CAAQMS list (Veterinary College, Hebbal, KSPCB; listed there as institutional). Not on the noise list checked."
+    },
+    {
+      "station_id": "BLR-07",
+      "name": "Koramangala",
+      "ward_no": 151,
+      "ward_name": "Koramangala",
+      "zone": "residential",
+      "area_description": "Residential",
+      "coverage_note": "Not found on either the noise list or the CAAQMS list checked."
+    },
+    {
+      "station_id": "BLR-08",
+      "name": "Yeshwanthpur",
+      "ward_no": 37,
+      "ward_name": "Yeshwanthpur",
+      "zone": "commercial",
+      "area_description": "Commercial",
+      "coverage_note": "On the noise list (Yeshwanthpur Police Station). Not on the CAAQMS list checked."
+    },
+    {
+      "station_id": "BLR-09",
+      "name": "BTM Layout",
+      "ward_no": 176,
+      "ward_name": "BTM Layout",
+      "zone": "residential",
+      "area_description": "Residential",
+      "coverage_note": "On the noise list (BTM Layout) and the CAAQMS list (CPCB)."
+    },
+    {
+      "station_id": "BLR-10",
+      "name": "Majestic / City Railway Station",
+      "ward_no": 94,
+      "ward_name": "Gandhinagar",
+      "zone": "commercial",
+      "area_description": "Commercial",
+      "coverage_note": "On the CAAQMS list (City Railway Station, KSPCB). Not on the noise list checked."
+    },
+    {
+      "station_id": "BLR-11",
+      "name": "Malleshwaram",
+      "ward_no": 45,
+      "ward_name": "Malleshwaram",
+      "zone": "silent",
+      "area_description": "Silent/Institutional",
+      "coverage_note": "Not found on either the noise list or the CAAQMS list checked."
+    },
+    {
+      "station_id": "BLR-12",
+      "name": "Electronic City",
+      "ward_no": 191,
+      "ward_name": "Singasandra",
+      "zone": "industrial",
+      "area_description": "Industrial",
+      "coverage_note": "Not found on either the noise list or the CAAQMS list checked."
+    }
+  ]
+}

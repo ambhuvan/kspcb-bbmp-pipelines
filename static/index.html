@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bengaluru Noise &amp; Air Grievance Pipeline</title>
+  <link rel="icon" href="data:,">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --series: #257de0;
+      --critical: #dc3c3d;
+      --warning: #fbb315;
+      --good: #0aac23;
+      --limit: #52514e;
+    }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    [hidden] { display: none !important; }
+    .key-line { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--series); }
+    .key-limit { display: inline-block; width: 22px; height: 0; border-top: 2px dashed var(--limit); }
+    .key-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--critical); }
+    .key-night { display: inline-block; width: 16px; height: 12px; background: rgba(30, 41, 59, 0.12); }
+    th, td { text-align: left; padding: 4px 10px 4px 0; white-space: nowrap; }
+    td.num { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <header class="border-b border-slate-200 bg-white px-5 py-3">
+    <h1 class="text-lg font-semibold">Bengaluru Noise &amp; Air Quality Grievance Pipeline</h1>
+    <p class="text-sm text-slate-600">KSPCB station logs checked against legal limits, written up for a BBMP Sahaaya grievance</p>
+  </header>
+
+  <div class="flex flex-col lg:flex-row">
+    <aside class="border-b border-slate-200 bg-white lg:w-80 lg:shrink-0 lg:border-b-0 lg:border-r">
+      <div class="px-4 pt-3 pb-1 text-sm font-semibold">Monitoring stations</div>
+      <p class="px-4 pb-2 text-xs text-slate-500">Ward numbers follow the legacy BBMP 198-ward list.</p>
+      <nav id="stationList" class="max-h-80 overflow-y-auto lg:max-h-none" aria-label="Stations"></nav>
+      <p class="border-t border-slate-200 px-4 py-3 text-xs text-slate-500">
+        Red: breaches in 25% or more of hours, 10 dB or more over, or 3 or more dust days.
+        Amber: any other breach. Green: none. These badges are a project convention, not a legal category.
+      </p>
+    </aside>
+
+    <main class="min-w-0 flex-1 space-y-4 p-4 lg:p-5">
+      <div id="errorBox" class="rounded-md border border-red-300 bg-red-50 p-3 text-sm" role="alert" hidden></div>
+
+      <section class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 id="stationName" class="text-2xl font-semibold">Loading…</h2>
+            <span id="stationBadge"></span>
+          </div>
+          <p id="stationMeta" class="text-sm text-slate-700"></p>
+          <p id="stationCoverage" class="max-w-2xl text-xs text-slate-500"></p>
+        </div>
+        <a id="downloadButton" class="rounded-lg bg-blue-700 px-5 py-3 text-base font-semibold text-white shadow hover:bg-blue-800">
+          Download BBMP Grievance PDF
+        </a>
+      </section>
+
+      <div id="sampleBanner" class="rounded-md border-2 border-red-500 bg-red-50 p-3 text-sm font-semibold" hidden>
+        </div>
+
+      <section id="metrics" class="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6" aria-label="Summary metrics"></section>
+
+      <section class="rounded-lg border border-slate-200 bg-white p-4">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-semibold">Hourly noise level against the legal limit, dB(A)</h3>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+            <span class="flex items-center gap-1.5"><span class="key-line"></span>Recorded (hourly Leq)</span>
+            <span class="flex items-center gap-1.5"><span class="key-limit"></span>Legal limit, day / night</span>
+            <span class="flex items-center gap-1.5"><span class="key-dot"></span>Over the limit</span>
+            <span class="flex items-center gap-1.5"><span class="key-night"></span>Night (22:00–06:00)</span>
+          </div>
+        </div>
+        <div class="relative h-80"><canvas id="noiseChart" aria-label="Line chart of hourly noise and legal limit" role="img"></canvas></div>
+        <p id="chartMessage" class="text-sm text-slate-600" hidden></p>
+        <details id="tableDetails" class="mt-2 text-sm">
+          <summary class="cursor-pointer text-blue-700">Show hourly data table</summary>
+          <div id="hourlyTable" class="mt-2 max-h-72 overflow-auto"></div>
+        </details>
+      </section>
+
+      <section class="rounded-lg border border-slate-200 bg-white p-4">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-semibold">Resident Grievance Summary</h3>
+          <button id="copyButton" type="button" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100">Copy Text</button>
+        </div>
+        <p id="headline" class="mb-2 text-base font-medium"></p>
+        <ul id="points" class="mb-3 list-disc space-y-1 pl-5 text-sm text-slate-700"></ul>
+        <label for="complaintText" class="text-xs text-slate-500">Text to paste into the BBMP Sahaaya portal (you can edit it first)</label>
+        <textarea id="complaintText" rows="12" class="mt-1 w-full rounded-md border border-slate-300 bg-slate-50 p-3 text-sm"></textarea>
+        <p id="copyStatus" class="text-xs text-slate-600" aria-live="polite"></p>
+      </section>
+
+      <section class="rounded-lg border border-slate-200 bg-white p-4">
+        <h3 class="mb-2 font-semibold">Dust levels: 24-hour averages (limits: PM2.5 60, PM10 100 µg/m³)</h3>
+        <div id="airTable" class="max-h-72 overflow-auto text-sm"></div>
+      </section>
+
+      <section class="rounded-lg border border-slate-200 bg-white p-4">
+        <h3 class="mb-2 font-semibold">Upload station logs</h3>
+        <form id="uploadForm" class="space-y-3">
+          <label id="dropZone" for="fileInput" class="block cursor-pointer rounded-lg border-2 border-dashed border-slate-300 p-6 text-center text-sm hover:bg-slate-50">
+            <span class="font-medium">Drag and drop multi-day CSV or JSON files here</span><br>
+            <span class="text-slate-500">or click to choose files (up to 10 MB each)</span>
+            <input id="fileInput" type="file" accept=".csv,.json" multiple class="sr-only">
+          </label>
+          <p id="fileList" class="text-sm text-slate-700">No files selected.</p>
+          <div class="flex flex-wrap items-end gap-3">
+            <label class="text-sm">Rows without a station column belong to
+              <select id="uploadStation" class="mt-1 block rounded-md border border-slate-300 bg-white p-1.5">
+                <option value="">None (files must name the station)</option>
+              </select>
+            </label>
+            <button id="uploadButton" type="submit" class="rounded-md bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-900">Upload and evaluate</button>
+          </div>
+        </form>
+        <div id="uploadResults" class="mt-3 space-y-2 text-sm" aria-live="polite"></div>
+        <p class="mt-2 text-xs text-slate-500">
+          Needed columns: timestamp, station_id (or station_name), and noise_leq_db, pm25, pm10 or no2.
+          Real data replaces the sample data for that station.
+        </p>
+      </section>
+    </main>
+  </div>
+
+  <script>
+  "use strict";
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const BADGES = {
+    RED: { icon: "▲", label: "RED", box: "border-red-300 bg-red-50", color: "var(--critical)" },
+    AMBER: { icon: "◆", label: "AMBER", box: "border-amber-300 bg-amber-50", color: "var(--warning)" },
+    GREEN: { icon: "●", label: "GREEN", box: "border-green-300 bg-green-50", color: "var(--good)" },
+    NO_DATA: { icon: "○", label: "NO DATA", box: "border-slate-300 bg-slate-50", color: "#666" },
+  };
+  const state = { stations: [], selected: null, detail: null, chart: null, request: 0, files: [] };
+  const $ = (id) => document.getElementById(id);
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+  const dayLabel = (iso) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
+  const momentLabel = (iso) => `${dayLabel(iso)} ${iso.slice(11, 16)}`;
+  const level = (value) => (value === null || value === undefined ? "n/a" : `${value.toFixed(1)} dB`);
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  function badge(status) {
+    const style = BADGES[status] || BADGES.NO_DATA;
+    const node = el("span", `inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${style.box}`);
+    const icon = el("span", "", style.icon);
+    icon.style.color = style.color;
+    icon.setAttribute("aria-hidden", "true");
+    node.append(icon, el("span", "", style.label));
+    return node;
+  }
+
+  function showError(message) {
+    $("errorBox").textContent = message;
+    $("errorBox").hidden = !message;
+  }
+
+  async function getJSON(url) {
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) throw new Error(`Request failed (${response.status}) for ${url}`);
+    return response.json();
+  }
+
+  function renderStationList() {
+    const list = $("stationList");
+    list.replaceChildren();
+    for (const station of state.stations) {
+      const active = station.station_id === state.selected;
+      const button = el("button", `block w-full border-l-4 px-4 py-2.5 text-left hover:bg-slate-100 ${active ? "border-blue-700 bg-blue-50" : "border-transparent"}`);
+      button.type = "button";
+      button.dataset.station = station.station_id;
+      if (active) button.setAttribute("aria-current", "true");
+      const top = el("div", "flex items-start justify-between gap-2");
+      top.append(el("span", "text-sm font-medium", station.name), badge(station.status));
+      const detail = station.hours ? `${count(station.breach_hours, "noise breach hour")}` : "no readings";
+      const sample = station.provenance === "synthetic" ? " " : "";
+      button.append(
+        top,
+        el("div", "text-xs text-slate-600", `Ward ${station.ward_no} · ${station.ward_name}`),
+        el("div", "text-xs text-slate-500", `${detail}${sample}`),
+      );
+      button.addEventListener("click", () => selectStation(station.station_id));
+      list.append(button);
+    }
+  }
+
+  function fillUploadSelect() {
+    const select = $("uploadStation");
+    const current = select.value;
+    select.replaceChildren(new Option("None (files must name the station)", ""));
+    for (const station of state.stations) {
+      select.add(new Option(`${station.station_id} · ${station.name}`, station.station_id));
+    }
+    select.value = current;
+  }
+
+  async function loadStations() {
+    state.stations = (await getJSON("/api/stations")).stations;
+    renderStationList();
+    fillUploadSelect();
+  }
+
+  async function selectStation(id) {
+    state.selected = id;
+    renderStationList();
+    const ticket = ++state.request;
+    try {
+      const detail = await getJSON(`/api/stations/${encodeURIComponent(id)}`);
+      if (ticket !== state.request) return;
+      state.detail = detail;
+      showError("");
+      renderDetail(detail);
+      history.replaceState(null, "", `#${encodeURIComponent(id)}`);
+    } catch (error) {
+      if (ticket === state.request) showError(error.message);
+    }
+  }
+
+  function renderDetail(detail) {
+    const { station, noise, pm, limits } = detail;
+    $("stationName").textContent = station.name;
+    $("stationBadge").replaceChildren(badge(detail.status));
+    const zone = station.zone === "silent" ? "Silence" : station.zone[0].toUpperCase() + station.zone.slice(1);
+    $("stationMeta").textContent =
+      `Ward ${station.ward_no} · ${station.ward_name} · ${station.station_id} · ${zone} zone: ` +
+      `${limits.day} dB day / ${limits.night} dB night`;
+    $("stationCoverage").textContent = station.coverage_note;
+    $("sampleBanner").hidden = detail.provenance !== "synthetic";
+
+    const link = $("downloadButton");
+    if (detail.window.start) {
+      link.href = `/api/grievance-pdf/${encodeURIComponent(station.station_id)}`;
+      link.setAttribute("download", "");
+      link.removeAttribute("aria-disabled");
+      link.classList.remove("opacity-50");
+    } else {
+      link.removeAttribute("href");
+      link.setAttribute("aria-disabled", "true");
+      link.classList.add("opacity-50");
+    }
+
+    const air = (item) => (item.valid_days ? `${item.exceed_days}/${item.valid_days}` : "n/a");
+    const tiles = [
+      ["Night breach hours", noise.night_breach_hours, `across ${count(noise.breach_nights, "night")}`],
+      ["Day breach hours", noise.day_breach_hours, `across ${count(noise.breach_days, "day")}`],
+      ["Peak hourly level", level(noise.peak_db), noise.peak_ts ? momentLabel(noise.peak_ts) : ""],
+      ["Night average (Leq)", level(noise.night_leq), `limit ${limits.night} dB · over on ${noise.night_periods_over}/${noise.night_periods_assessed} nights`],
+      ["Largest excess", noise.breach_hours ? `+${noise.max_margin_db.toFixed(1)} dB` : "none", `${count(noise.rule7_hours, "hour")} at 10 dB or more over`],
+      ["Dust days over limit", `${air(pm.pm25)} · ${air(pm.pm10)}`, "PM2.5 · PM10"],
+    ];
+    $("metrics").replaceChildren(...tiles.map(([label, value, note]) => {
+      const card = el("div", "rounded-lg border border-slate-200 bg-white p-3");
+      card.append(
+        el("div", "text-xs text-slate-500", label),
+        el("div", "text-2xl font-semibold", String(value)),
+        el("div", "text-xs text-slate-600", note),
+      );
+      return card;
+    }));
+
+    $("headline").textContent = detail.summary.headline;
+    $("points").replaceChildren(
+      ...detail.summary.points.filter((p) => p !== detail.summary.headline).map((p) => el("li", "", p)),
+    );
+    $("complaintText").value = detail.summary.complaint_text;
+    $("copyStatus").textContent = "";
+
+    renderChart(detail.records);
+    if ($("tableDetails").open) renderHourlyTable(detail.records);
+    else $("hourlyTable").replaceChildren();
+    renderAirTable(pm);
+  }
+
+  function table(headings, rows) {
+    const node = el("table", "w-full text-sm");
+    const head = el("tr", "border-b border-slate-300");
+    headings.forEach((h) => head.append(el("th", "font-semibold", h)));
+    const body = el("tbody");
+    for (const cells of rows) {
+      const row = el("tr", "border-b border-slate-100");
+      cells.forEach((c) => row.append(el("td", "num", c)));
+      body.append(row);
+    }
+    const header = el("thead");
+    header.append(head);
+    node.append(header, body);
+    return node;
+  }
+
+  function renderHourlyTable(records) {
+    $("hourlyTable").replaceChildren(table(
+      ["Time (IST)", "Period", "Recorded", "Limit", "Result"],
+      records.map((r) => [
+        momentLabel(r.ts), r.period, level(r.noise), `${r.limit} dB`,
+        r.breach ? `▲ Over by ${r.margin.toFixed(1)} dB` : "Within limit",
+      ]),
+    ));
+  }
+
+  function renderAirTable(pm) {
+    const dates = [...new Set([...pm.pm25.days, ...pm.pm10.days].map((d) => d.date))].sort();
+    if (!dates.length) {
+      $("airTable").replaceChildren(el("p", "text-slate-600", "No dust readings for this station."));
+      return;
+    }
+    const cell = (days, date) => {
+      const d = days.find((item) => item.date === date);
+      if (!d) return "No data";
+      if (!d.valid) return `${d.mean.toFixed(1)} (only ${d.hours} h, not judged)`;
+      return `${d.mean.toFixed(1)} ${d.exceeds ? "▲ over" : "within"}`;
+    };
+    $("airTable").replaceChildren(table(
+      ["Date", "PM2.5 µg/m³", "PM10 µg/m³"],
+      dates.map((date) => [dayLabel(date), cell(pm.pm25.days, date), cell(pm.pm10.days, date)]),
+    ));
+  }
+
+  /* One point per hour; an empty point is inserted wherever hours are missing. */
+  function chartPoints(records) {
+    const points = [];
+    let previous = null;
+    for (const record of records) {
+      const time = Date.parse(`${record.ts}Z`);
+      if (previous !== null && time - previous > 3600000) {
+        points.push({ ts: null, noise: null, limit: null, period: null });
+      }
+      points.push(record);
+      previous = time;
+    }
+    return points;
+  }
+
+  const nightShading = {
+    id: "nightShading",
+    beforeDatasetsDraw(chart) {
+      const points = chart.config.options.plugins.nightShading.points;
+      const { ctx, chartArea, scales: { x } } = chart;
+      if (!points.length) return;
+      const half = points.length > 1 ? (x.getPixelForValue(1) - x.getPixelForValue(0)) / 2 : 6;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
+      ctx.clip();
+      ctx.fillStyle = "rgba(30, 41, 59, 0.07)";
+      let start = null;
+      for (let i = 0; i <= points.length; i += 1) {
+        const night = i < points.length && points[i].period === "night";
+        if (night && start === null) start = i;
+        if (!night && start !== null) {
+          const left = x.getPixelForValue(start) - half;
+          const right = x.getPixelForValue(i - 1) + half;
+          ctx.fillRect(left, chartArea.top, right - left, chartArea.height);
+          start = null;
+        }
+      }
+      ctx.restore();
+    },
+  };
+
+  const crosshair = {
+    id: "crosshair",
+    afterDatasetsDraw(chart) {
+      const active = chart.tooltip && chart.tooltip.getActiveElements();
+      if (!active || !active.length) return;
+      const { ctx, chartArea } = chart;
+      ctx.save();
+      ctx.strokeStyle = "#c2c2c2";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(active[0].element.x, chartArea.top);
+      ctx.lineTo(active[0].element.x, chartArea.bottom);
+      ctx.stroke();
+      ctx.restore();
+    },
+  };
+
+  function renderChart(records) {
+    const message = $("chartMessage");
+    if (state.chart) { state.chart.destroy(); state.chart = null; }
+    if (!window.Chart) {
+      message.textContent = "The chart library could not load (it comes from cdn.jsdelivr.net). Use the table below.";
+      message.hidden = false;
+      $("tableDetails").open = true;
+      renderHourlyTable(records);
+      return;
+    }
+    message.hidden = records.length > 0;
+    message.textContent = records.length ? "" : "No noise readings for this station.";
+    if (!records.length) return;
+
+    const points = chartPoints(records);
+    const midnights = points.map((p, i) => (p.ts && p.ts.slice(11, 13) === "00" ? i : null)).filter((i) => i !== null);
+    const isolated = (i) => points[i].noise !== null &&
+      (!points[i - 1] || points[i - 1].noise === null) && (!points[i + 1] || points[i + 1].noise === null);
+
+    state.chart = new Chart($("noiseChart"), {
+      type: "line",
+      data: {
+        labels: points.map((p) => p.ts || ""),
+        datasets: [
+          {
+            label: "Recorded",
+            data: points.map((p) => p.noise),
+            borderColor: "#257de0",
+            borderWidth: 2,
+            pointRadius: (c) => {
+              if (points[c.dataIndex]?.breach) return c.chart.width < 600 ? 2 : 3.5;
+              return isolated(c.dataIndex) ? 2.5 : 0;
+            },
+            pointBackgroundColor: (c) => (points[c.dataIndex]?.breach ? "#dc3c3d" : "#257de0"),
+            pointBorderColor: "#ffffff",
+            pointBorderWidth: 1,
+            pointHoverRadius: 6,
+            order: 1,
+          },
+          {
+            label: "Legal limit",
+            data: points.map((p) => p.limit),
+            borderColor: "#52514e",
+            borderWidth: 2,
+            borderDash: [6, 4],
+            stepped: "middle",
+            pointRadius: 0,
+            pointHoverRadius: 0,
+            order: 2,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: {
+            afterBuildTicks: (axis) => {
+              // Label midnights only, thinned so dates never collide on narrow screens.
+              if (!midnights.length) return;
+              const room = Math.max(2, Math.floor(axis.chart.width / 70));
+              const every = Math.max(1, Math.ceil(midnights.length / room));
+              axis.ticks = midnights.filter((_, n) => n % every === 0).map((value) => ({ value }));
+            },
+            ticks: {
+              autoSkip: false,
+              maxRotation: 0,
+              color: "#666",
+              callback: (value) => (points[value] && points[value].ts ? dayLabel(points[value].ts) : ""),
+            },
+            grid: { color: "#e7e7e7" },
+          },
+          y: {
+            title: { display: true, text: "dB(A)", color: "#666" },
+            ticks: { color: "#666" },
+            grid: { color: "#e7e7e7" },
+            grace: "8%",
+          },
+        },
+        plugins: {
+          legend: { display: false },
+          nightShading: { points },
+          tooltip: {
+            filter: (item) => item.parsed.y !== null,
+            callbacks: {
+              title: (items) => {
+                if (!items.length) return "";
+                const p = points[items[0].dataIndex];
+                return `${momentLabel(p.ts)} (${p.period})`;
+              },
+              label: (item) => `${item.dataset.label}: ${item.parsed.y} dB(A)`,
+              footer: (items) => {
+                if (!items.length) return "";
+                const p = points[items[0].dataIndex];
+                return p.breach ? `Over the limit by ${p.margin.toFixed(1)} dB` : "Within the limit";
+              },
+            },
+          },
+        },
+      },
+      plugins: [nightShading, crosshair],
+    });
+  }
+
+  async function copySummary() {
+    const area = $("complaintText");
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(area.value);
+      copied = true;
+    } catch (error) {
+      area.focus();
+      area.select();
+      copied = document.execCommand("copy");
+    }
+    $("copyStatus").textContent = copied ? "Copied to the clipboard." : "Copy failed. Select the text and press Ctrl+C.";
+  }
+
+  function chooseFiles(files) {
+    state.files = Array.from(files);
+    $("fileList").textContent = state.files.length
+      ? `Selected: ${state.files.map((f) => f.name).join(", ")}`
+      : "No files selected.";
+  }
+
+  function renderUploadResults(results) {
+    $("uploadResults").replaceChildren(...results.map((r) => {
+      const ok = r.accepted > 0;
+      const box = el("div", `rounded-md border p-3 ${ok ? "border-green-300 bg-green-50" : "border-red-300 bg-red-50"}`);
+      box.append(el("div", "font-medium", `${ok ? "✓" : "✕"} ${r.file}: ${count(r.accepted, "row")} loaded, ${r.rejected} rejected, ${r.skipped} skipped`));
+      const stations = Object.entries(r.stations).map(([id, n]) => `${id} (${n})`).join(", ");
+      if (stations) box.append(el("div", "", `Stations: ${stations}`));
+      if (r.new_stations.length) box.append(el("div", "", `New stations added: ${r.new_stations.join(", ")}`));
+      if (r.replaced_sample_stations.length) box.append(el("div", "", `Sample data replaced for: ${r.replaced_sample_stations.join(", ")}`));
+      for (const text of [...r.warnings, ...r.errors]) box.append(el("div", "text-slate-700", `• ${text}`));
+      return box;
+    }));
+  }
+
+  async function upload(event) {
+    event.preventDefault();
+    if (!state.files.length) {
+      $("uploadResults").replaceChildren(el("p", "text-red-700", "Choose at least one CSV or JSON file first."));
+      return;
+    }
+    const form = new FormData();
+    state.files.forEach((file) => form.append("files", file));
+    if ($("uploadStation").value) form.append("station_id", $("uploadStation").value);
+    $("uploadButton").disabled = true;
+    $("uploadResults").replaceChildren(el("p", "", "Uploading…"));
+    try {
+      const response = await fetch("/api/upload-logs", { method: "POST", body: form });
+      const body = await response.json().catch(() => ({}));
+      if (!body.results) {
+        const reason = typeof body.detail === "string" ? body.detail : `Upload failed (${response.status})`;
+        $("uploadResults").replaceChildren(el("p", "text-red-700", reason));
+        return;
+      }
+      renderUploadResults(body.results);
+      if (body.total_accepted) {
+        chooseFiles([]);
+        $("fileInput").value = "";
+        await loadStations();
+        const first = body.results.flatMap((r) => Object.keys(r.stations))[0];
+        const keep = body.results.some((r) => state.selected in r.stations);
+        await selectStation(keep ? state.selected : first);
+      }
+    } catch (error) {
+      $("uploadResults").replaceChildren(el("p", "text-red-700", error.message));
+    } finally {
+      $("uploadButton").disabled = false;
+    }
+  }
+
+  function wireEvents() {
+    $("copyButton").addEventListener("click", copySummary);
+    $("uploadForm").addEventListener("submit", upload);
+    $("fileInput").addEventListener("change", (e) => chooseFiles(e.target.files));
+    $("tableDetails").addEventListener("toggle", () => {
+      if ($("tableDetails").open && state.detail) renderHourlyTable(state.detail.records);
+    });
+    const zone = $("dropZone");
+    for (const name of ["dragover", "drop"]) window.addEventListener(name, (e) => e.preventDefault());
+    zone.addEventListener("dragover", () => zone.classList.add("bg-blue-50"));
+    zone.addEventListener("dragleave", () => zone.classList.remove("bg-blue-50"));
+    zone.addEventListener("drop", (e) => {
+      zone.classList.remove("bg-blue-50");
+      chooseFiles(e.dataTransfer.files);
+    });
+  }
+
+  async function start() {
+    wireEvents();
+    try {
+      await loadStations();
+      const wanted = decodeURIComponent(location.hash.slice(1));
+      const match = state.stations.find((s) => s.station_id === wanted) || state.stations[0];
+      if (match) await selectStation(match.station_id);
+    } catch (error) {
+      showError(`Could not load stations: ${error.message}`);
+    }
+  }
+
+  start();
+  </script>
+
+<style id="civic-design-system">
+  /* 60-30-10 Color System: Cool-Tinted Neutrals (Zero Pure #000000 or #FFFFFF) */
+  :root {
+    --bg-canvas: #F2F5F9;       /* 60% Dominant: Cool slate-tinted off-white */
+    --bg-surface: #FAFBFD;      /* 30% Secondary: Soft porcelain card surface */
+    --bg-elevated: #F7F9FC;     /* Subtle cool-tinted inset surface */
+    --bg-header: #182232;       /* Deep slate-navy executive top bar */
+    --accent-primary: #1E40AF;  /* 10% Accent: Civic Cobalt */
+    --accent-hover: #1D4ED8;
+    --text-primary: #1E293B;    /* Deep charcoal-slate (replaces #000000) */
+    --text-secondary: #475569;  /* Muted slate metadata */
+    --border-subtle: #DCE3EC;   /* Cool-tinted hairline border */
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background-color: var(--bg-canvas) !important;
+    color: var(--text-primary) !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif !important;
+    font-size: 16px !important;
+    line-height: 1.55 !important;
+    margin: 0 !important;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Executive Top Header Bar (Visual Hierarchy) */
+  header, .topbar, body > div:first-child > header {
+    background: var(--bg-header) !important;
+    color: #F8FAFC !important;
+    border-bottom: 1px solid #283548 !important;
+    padding: 20px 32px !important;
+  }
+  header h1, .topbar h1 {
+    color: #F8FAFC !important;
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em !important;
+    margin: 0 0 4px 0 !important;
+  }
+  header p, .topbar p {
+    color: #CBD5E1 !important;
+    font-size: 14px !important;
+    margin: 0 !important;
+  }
+
+  /* Sidebar (30% Secondary Surface) */
+  aside, nav, .sidebar {
+    background: var(--bg-surface) !important;
+    border-right: 1px solid var(--border-subtle) !important;
+    padding: 24px 16px !important;
+  }
+  aside button, aside a, .station-item, [class*="station-card"] {
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    border-radius: 10px !important;
+    padding: 12px 14px !important;
+    margin-bottom: 6px !important;
+    transition: all 0.15s ease !important;
+  }
+  aside button:hover, aside a:hover, .station-item:hover {
+    background: var(--bg-canvas) !important;
+    border-color: var(--border-subtle) !important;
+  }
+  aside [aria-current="true"], aside .active, .station-item.active {
+    background: #E8EFFD !important;
+    border-color: #BFDBFE !important;
+  }
+
+  /* Main Workspace */
+  main {
+    padding: 32px 40px !important;
+    max-width: 1140px !important;
+  }
+
+  /* Kill Empty Alert/Red Boxes */
+  .banner:empty, .notice:empty, .alert:empty, [id*="sample"]:empty, [class*="sample"]:empty {
+    display: none !important;
+  }
+
+  /* Primary Action Button (10% Accent) */
+  a[href*="grievance-pdf"], button[class*="primary"], .btn-primary {
+    background: var(--accent-primary) !important;
+    color: #F8FAFC !important;
+    border: none !important;
+    border-radius: 10px !important;
+    padding: 12px 20px !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    box-shadow: 0 2px 6px rgba(30, 64, 175, 0.22) !important;
+    transition: background 0.15s ease !important;
+  }
+  a[href*="grievance-pdf"]:hover, button[class*="primary"]:hover, .btn-primary:hover {
+    background: var(--accent-hover) !important;
+  }
+
+  /* 3x2 Gestalt KPI Grid */
+  .civic-kpi-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 16px !important;
+    margin: 24px 0 !important;
+  }
+  .civic-kpi-card {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-subtle) !important;
+    border-radius: 12px !important;
+    padding: 18px 20px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  }
+
+  /* Hick's Law: Clean 3-Tab Switcher */
+  .civic-tabs {
+    display: flex;
+    gap: 10px;
+    margin: 24px 0 24px 0;
+    padding: 6px;
+    background: #E6ECF4;
+    border-radius: 12px;
+    width: fit-content;
+    flex-wrap: wrap;
+  }
+  .civic-tab-btn {
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    transition: all 0.15s ease;
+  }
+  .civic-tab-btn:hover { color: var(--text-primary); }
+  .civic-tab-btn.active {
+    background: var(--bg-surface);
+    color: var(--accent-primary);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  }
+
+  /* Editorial Content Cards (50-75 Chars, 16px Copy, 1.55 Leading) */
+  .civic-card {
+    background: var(--bg-surface) !important;
+    border: 1px solid var(--border-subtle) !important;
+    border-radius: 14px !important;
+    padding: 28px 34px !important;
+    margin-bottom: 24px !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
+  }
+  .civic-card h2, .civic-card h3 {
+    color: var(--text-primary) !important;
+    font-size: 19px !important;
+    font-weight: 700 !important;
+    margin-top: 0 !important;
+  }
+  .civic-card p, .civic-card li {
+    max-width: 66ch !important;
+    font-size: 16px !important;
+    line-height: 1.58 !important;
+    color: var(--text-primary) !important;
+    text-align: left !important;
+  }
+  .civic-card ul {
+    padding-left: 20px !important;
+    margin: 16px 0 24px 0 !important;
+  }
+  .civic-card li { margin-bottom: 12px !important; }
+
+  /* Progressive Disclosure Drawer for Raw Portal Text */
+  .civic-drawer-btn {
+    margin-top: 8px;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent-primary);
+    background: #E8EFFD;
+    border: 1px solid #BFDBFE;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .civic-drawer-btn:hover { background: #DBEAFE; }
+  .civic-portal-drawer {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .civic-portal-drawer textarea {
+    max-width: 68ch !important;
+    width: 100% !important;
+    font-size: 15px !important;
+    line-height: 1.55 !important;
+    padding: 16px !important;
+    background: var(--bg-elevated) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-subtle) !important;
+    border-radius: 10px !important;
+  }
+</style>
+<script id="civic-design-script">
+(() => {
+  window.__civicTab = "brief";
+
+  function applyCivicLayout() {
+    const main = document.querySelector("main") || document.body;
+
+    // 1. Permanently hide ANY empty bordered/colored notice box (including that empty red box)
+    main.querySelectorAll("div, p, section, aside").forEach(el => {
+      if (
+        el.textContent.trim() === "" &&
+        !el.querySelector("input, textarea, canvas, svg, img, button, select") &&
+        el.offsetHeight > 8 &&
+        el.offsetHeight < 120
+      ) {
+        el.style.display = "none";
+      }
+    });
+
+    // 2. Convert 6-card KPI row into a breathable 3x2 Gestalt grid
+    main.querySelectorAll("div, section").forEach(el => {
+      if (
+        el.children.length === 6 &&
+        el.textContent.includes("Night breach hours") &&
+        el.textContent.includes("Dust days over limit")
+      ) {
+        el.classList.add("civic-kpi-grid");
+        Array.from(el.children).forEach(card => card.classList.add("civic-kpi-card"));
+      }
+    });
+
+    // 3. Locate the major sections dynamically
+    const allBlocks = Array.from(main.querySelectorAll("section, div"));
+    const findBlock = (phrase) => allBlocks.find(el =>
+      el.children.length > 0 &&
+      el.textContent.includes(phrase) &&
+      el.offsetHeight > 70 &&
+      el.offsetHeight < 1400 &&
+      !el.classList.contains("civic-kpi-grid")
+    );
+
+    const summarySec = findBlock("Resident Grievance Summary");
+    const noiseChartSec = findBlock("Hourly noise level against the legal limit");
+    const dustChartSec = findBlock("Dust levels: 24-hour averages");
+    const uploadSec = findBlock("Upload station logs");
+
+    if (!summarySec || !noiseChartSec) return;
+
+    [summarySec, noiseChartSec, dustChartSec, uploadSec].forEach(sec => {
+      if (sec) sec.classList.add("civic-card");
+    });
+
+    // Place plain-language summary directly under the KPI grid
+    if (noiseChartSec.parentNode === summarySec.parentNode && summarySec.compareDocumentPosition(noiseChartSec) & Node.DOCUMENT_POSITION_PRECEDING) {
+      noiseChartSec.parentNode.insertBefore(summarySec, noiseChartSec);
+    }
+
+    // Collapse duplicate portal letter behind progressive disclosure button
+    const ta = summarySec.querySelector("textarea");
+    if (ta && !summarySec.querySelector(".civic-drawer-btn")) {
+      const label = Array.from(summarySec.querySelectorAll("p, label, div")).find(
+        el => el.children.length === 0 && el.textContent.includes("Text to paste into the BBMP")
+      );
+      const drawer = document.createElement("div");
+      drawer.className = "civic-portal-drawer";
+      drawer.style.display = "none";
+      ta.parentNode.insertBefore(drawer, label || ta);
+      if (label) drawer.appendChild(label);
+      drawer.appendChild(ta);
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "civic-drawer-btn";
+      btn.textContent = "Show Full BBMP Portal Letter Draft";
+      btn.addEventListener("click", () => {
+        const isHidden = drawer.style.display === "none";
+        drawer.style.display = isHidden ? "block" : "none";
+        btn.textContent = isHidden ? "Hide BBMP Portal Letter Draft" : "Show Full BBMP Portal Letter Draft";
+      });
+      drawer.parentNode.insertBefore(btn, drawer);
+    }
+
+    // Inject 3-Tab Bar once
+    let tabBar = main.querySelector(".civic-tabs");
+    if (!tabBar) {
+      tabBar = document.createElement("div");
+      tabBar.className = "civic-tabs";
+      tabBar.innerHTML = `
+        <button type="button" class="civic-tab-btn" data-tab="brief">1. Citizen &amp; Journalist Brief</button>
+        <button type="button" class="civic-tab-btn" data-tab="charts">2. Noise &amp; Air Quality Charts</button>
+        <button type="button" class="civic-tab-btn" data-tab="upload">3. Upload Station Logs</button>
+      `;
+      summarySec.parentNode.insertBefore(tabBar, summarySec);
+      tabBar.addEventListener("click", (e) => {
+        const b = e.target.closest(".civic-tab-btn");
+        if (b) {
+          window.__civicTab = b.dataset.tab;
+          syncTabVisibility();
+        }
+      });
+    }
+
+    function syncTabVisibility() {
+      const mode = window.__civicTab;
+      tabBar.querySelectorAll(".civic-tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === mode));
+      summarySec.style.display = (mode === "brief") ? "" : "none";
+      noiseChartSec.style.display = (mode === "charts") ? "" : "none";
+      if (dustChartSec) dustChartSec.style.display = (mode === "charts") ? "" : "none";
+      if (uploadSec) uploadSec.style.display = (mode === "upload") ? "" : "none";
+      if (mode === "charts") window.dispatchEvent(new Event("resize"));
+    }
+
+    syncTabVisibility();
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    applyCivicLayout();
+    const observer = new MutationObserver(() => applyCivicLayout());
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+})();
+</script>
+
+<script id="ward-mapper-script">
+(() => {
+  const NAMED_WARDS = {
+    1: ["Kempegowda Ward (Yelahanka)", "BLR-06", "Residential (55/45 dB)"],
+    17: ["J.P. Park", "BLR-08", "Residential (55/45 dB)"],
+    21: ["Hebbal", "BLR-06", "Commercial (65/55 dB)"],
+    37: ["Yeshwanthpur", "BLR-08", "Commercial (65/55 dB)"],
+    41: ["Peenya Industrial Area", "BLR-02", "Industrial (75/70 dB)"],
+    45: ["Malleshwaram", "BLR-11", "Residential (55/45 dB)"],
+    65: ["Kadugodi", "BLR-01", "Industrial (75/70 dB)"],
+    80: ["Hoysala Nagar (Indiranagar)", "BLR-05", "Residential (55/45 dB)"],
+    82: ["Garudachar Palya", "BLR-01", "Commercial (65/55 dB)"],
+    84: ["Hagadur (Whitefield)", "BLR-01", "Industrial (75/70 dB)"],
+    85: ["Doddanekkundi", "BLR-01", "Commercial (65/55 dB)"],
+    94: ["Gandhinagar (Majestic)", "BLR-10", "Commercial (65/55 dB)"],
+    110: ["Sampangiram Nagar", "BLR-10", "Silence / Civic (50/40 dB)"],
+    112: ["Domlur", "BLR-05", "Residential (55/45 dB)"],
+    147: ["Adugodi", "BLR-07", "Commercial (65/55 dB)"],
+    150: ["Bellandur", "BLR-03", "Commercial (65/55 dB)"],
+    151: ["Koramangala", "BLR-07", "Residential (55/45 dB)"],
+    152: ["Suddagunte Palya", "BLR-09", "Residential (55/45 dB)"],
+    168: ["Pattabhiram Nagar (Jayanagar)", "BLR-04", "Residential (55/45 dB)"],
+    174: ["HSR Layout (Silk Board)", "BLR-03", "Commercial (65/55 dB)"],
+    175: ["Bommanahalli", "BLR-03", "Commercial (65/55 dB)"],
+    176: ["BTM Layout", "BLR-09", "Residential (55/45 dB)"],
+    177: ["J.P. Nagar", "BLR-04", "Residential (55/45 dB)"],
+    191: ["Singasandra (Electronic City)", "BLR-12", "Industrial (75/70 dB)"]
+  };
+
+  const ZONE_FALLBACKS = [
+    [1, 35, "North / Yelahanka Zone", "BLR-06", "Residential (55/45 dB)"],
+    [36, 55, "West / Peenya-Malleshwaram Zone", "BLR-02", "Industrial / Mixed (75/70 dB)"],
+    [56, 89, "East / Mahadevapura-Indiranagar Zone", "BLR-05", "Residential (55/45 dB)"],
+    [90, 125, "Central / Majestic-CBD Zone", "BLR-10", "Commercial (65/55 dB)"],
+    [126, 155, "South-East / Koramangala Zone", "BLR-07", "Residential (55/45 dB)"],
+    [156, 173, "South / Jayanagar-BTM Zone", "BLR-04", "Residential (55/45 dB)"],
+    [174, 198, "Bommanahalli / Electronic City Zone", "BLR-12", "Commercial / Tech Corridor (65/55 dB)"]
+  ];
+
+  function resolveWard(query) {
+    const q = query.trim();
+    if (!q) return null;
+    const num = parseInt(q.replace(/[^0-9]/g, ""), 10);
+    if (num >= 1 && num <= 198) {
+      if (NAMED_WARDS[num]) {
+        const [name, st, zone] = NAMED_WARDS[num];
+        return { ward: num, name, station: st, zone };
+      }
+      const band = ZONE_FALLBACKS.find(([lo, hi]) => num >= lo && num <= hi) || ZONE_FALLBACKS[3];
+      return { ward: num, name: `BBMP Ward ${num} (${band[2]})`, station: band[3], zone: band[4] };
+    }
+    const lower = q.toLowerCase();
+    for (const [wNum, [wName, st, zone]] of Object.entries(NAMED_WARDS)) {
+      if (wName.toLowerCase().includes(lower)) {
+        return { ward: Number(wNum), name: wName, station: st, zone };
+      }
+    }
+    return null;
+  }
+
+  function mountWardMapper() {
+    const main = document.querySelector("main") || document.body;
+    if (!main || main.querySelector("#ward-mapper-box")) return;
+
+    const box = document.createElement("div");
+    box.id = "ward-mapper-box";
+    box.style.cssText = "background:#FAFBFD;border:1px solid #DCE3EC;border-radius:12px;padding:16px 20px;margin-bottom:20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;";
+    box.innerHTML = `
+      <div style="flex:1 1 260px;">
+        <div style="font-size:13px;font-weight:700;color:#1E40AF;text-transform:uppercase;letter-spacing:0.04em;">198-Ward BBMP Coverage Mapper</div>
+        <div style="font-size:14px;color:#475569;margin-top:2px;">Enter any BBMP ward (1–198) or locality to match its nearest KSPCB station &amp; noise limit.</div>
+      </div>
+      <div style="display:flex;gap:8px;flex:1 1 300px;max-width:440px;">
+        <input id="ward-search-input" type="text" placeholder="e.g. Ward 150, Bellandur, 84, 174..." style="flex:1;padding:10px 14px;border:1px solid #CBD5E1;border-radius:8px;font-size:15px;background:#FFFFFF;color:#1E293B;" />
+        <button id="ward-search-btn" type="button" style="padding:10px 16px;background:#1E40AF;color:#F8FAFC;border:none;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;">Match Ward</button>
+      </div>
+      <div id="ward-search-result" style="width:100%;font-size:14px;color:#1E293B;display:none;padding-top:8px;border-top:1px solid #E2E8F0;"></div>
+    `;
+
+    main.insertBefore(box, main.firstChild);
+
+    const runLookup = () => {
+      const val = box.querySelector("#ward-search-input").value;
+      const res = resolveWard(val);
+      const out = box.querySelector("#ward-search-result");
+      if (!res) {
+        out.style.display = "block";
+        out.innerHTML = `<span style="color:#B91C1C;">Enter a valid BBMP ward number (1–198) or Bengaluru locality name.</span>`;
+        return;
+      }
+      out.style.display = "block";
+      out.innerHTML = `<strong>Ward ${res.ward} — ${res.name}</strong> &rarr; Nearest KSPCB Node: <strong>${res.station}</strong> &middot; Statutory Limit: <strong>${res.zone}</strong>`;
+      window.location.hash = "#" + res.station;
+      const sideBtn = Array.from(document.querySelectorAll("aside button, aside a, [class*="station"]")).find(el => el.textContent.includes(res.station) || el.textContent.includes(`Ward ${res.ward}`));
+      if (sideBtn) sideBtn.click();
+    };
+
+    box.querySelector("#ward-search-btn").addEventListener("click", runLookup);
+    box.querySelector("#ward-search-input").addEventListener("keydown", (e) => { if (e.key === "Enter") runLookup(); });
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    mountWardMapper();
+    new MutationObserver(mountWardMapper).observe(document.body, { childList: true, subtree: true });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "station": "BLR-05",
+  "readings": [
+    {"timestamp": "2024-07-20T10:00:00", "noise_leq_db": 60.5, "pm25": 55.0},
+    {"timestamp": "2024-07-20T11:00:00", "noise_leq_db": 62.1, "pm25": 58.2}
+  ]
+}

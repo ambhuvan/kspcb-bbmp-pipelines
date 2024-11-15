@@ -1,0 +1,36 @@
+KSPCB-to-BBMP pipeline verification, 2026-11-26 22:10:58
+[1/5] Rule self-tests
+      20 rule checks and the sample/real data separation check passed
+[2/5] Ingesting station logs (CSV, then JSON for a parity check)
+      CSV: 12 files, 2016 rows. JSON: 12 files, 2016 rows. Values identical.
+[3/5] Evaluating stations against statutory limits
+
+  NOISE BREACH HOURS PER WARD (SYNTHETIC SAMPLE DATA)
+  Ward  Ward name              Stations Total Night  Day Peak dB Max +dB PM2.5 d PM10 d  Status
+  ---------------------------------------------------------------------------------------------
+    21  Hebbal                 BLR-06       4     4    0    65.0     2.9       1      1  AMBER
+    37  Yeshwanthpur           BLR-08       6     3    3    65.6     5.0       0      0  AMBER
+    41  Peenya Industrial Area BLR-02       8     2    6    76.2     1.2       0      1  AMBER
+    45  Malleshwaram           BLR-11      94    31   63    54.4     9.4       0      0  RED
+    80  Hoysala Nagar          BLR-05       0     0    0    52.5     0.0       0      0  GREEN
+    84  Hagadur                BLR-01       6     6    0    74.9     2.7       0      0  AMBER
+    94  Gandhinagar            BLR-10     130    46   84    71.9    11.4       5      7  RED
+   151  Koramangala            BLR-07       0     0    0    53.8     0.0       0      0  GREEN
+   168  Pattabhiram Nagar      BLR-04      11    10    1    55.2     6.2       0      0  AMBER
+   174  HSR Layout             BLR-03     108    36   72    70.8     8.6       5      6  RED
+   176  BTM Layout             BLR-09      88    38   50    59.3    10.7       0      1  RED
+   191  Singasandra            BLR-12       0     0    0    69.7     0.0       0      0  GREEN
+
+[4/5] Generating sample PDF dossiers
+      12 dossiers written to ./kspcb-bbmp-pipeline/generated_dossiers
+[5/5] Execution speed
+      rule self-tests             0.7 ms
+      provenance self-test       10.6 ms
+      CSV ingestion              63.3 ms
+      JSON ingestion             60.5 ms
+      evaluation                 22.4 ms
+      PDF generation            306.8 ms
+      CSV throughput            31852 rows/s
+      average per dossier        25.6 ms
+      TOTAL                     471.3 ms
+PASSED. Log saved to ./kspcb-bbmp-pipeline/generated_dossiers/verify_pipeline.log
